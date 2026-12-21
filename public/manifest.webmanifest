@@ -1,0 +1,27 @@
+{
+  "id": "/web/",
+  "name": "WatchParty",
+  "short_name": "WatchParty",
+  "description": "WatchParty – Gemeinsam Filme, Serien, Anime & Live-TV schauen",
+  "start_url": "/web/",
+  "scope": "/web/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090A0F",
+  "theme_color": "#090A0F",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "/web/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/web/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
