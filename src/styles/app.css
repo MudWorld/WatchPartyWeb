@@ -114,7 +114,14 @@ img {
 /* iPad & Desktop (>= 740px): Top Navigation instead of mobile bottom bar */
 @media (min-width: 740px) {
   .app-shell {
-    padding-bottom: 42px;
+    padding-bottom: calc(38px + var(--safe-bottom));
+  }
+}
+
+/* iPhone Pro Max Landscape (932x430 / 956x440): compact topbar & hero so nothing overflows vertically */
+@media (max-height: 500px) and (min-width: 640px) {
+  :root {
+    --nav-h: 48px;
   }
 }
 
@@ -144,6 +151,7 @@ img {
   padding-left: max(14px, var(--safe-left));
   padding-right: max(14px, var(--safe-right));
   gap: 10px;
+  -webkit-touch-callout: none;
 }
 
 @media (min-width: 740px) {
@@ -335,6 +343,8 @@ img {
   right: 0;
   z-index: 40;
   padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
   height: calc(var(--tabbar-h) + var(--safe-bottom));
   background: rgba(11, 13, 20, 0.94);
   backdrop-filter: blur(22px);
@@ -343,6 +353,7 @@ img {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
+  -webkit-touch-callout: none;
 }
 
 @media (min-width: 740px) {
@@ -463,7 +474,7 @@ img {
   transition: border-color 0.15s, background 0.15s;
 }
 
-@media (min-width: 740px) {
+@media (min-width: 740px) and (pointer: fine) {
   .input {
     font-size: 14.5px;
   }
@@ -499,7 +510,7 @@ img {
   }
 }
 
-/* Hero Banner (adaptive iPhone / iPad / PC) */
+/* Hero Banner (adaptive iPhone Pro Max / iPad Pro 12.9 / PC) */
 .hero {
   position: relative;
   width: 100%;
@@ -512,13 +523,26 @@ img {
 
 @media (min-width: 740px) {
   .hero {
-    min-height: 440px;
+    min-height: min(460px, 52dvh);
   }
 }
 
 @media (min-width: 1200px) {
   .hero {
-    min-height: 520px;
+    min-height: min(530px, 56dvh);
+  }
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  .hero {
+    min-height: 260px;
+  }
+  .hero-content {
+    padding: 16px max(20px, var(--safe-right)) 18px max(20px, var(--safe-left));
+  }
+  .hero-overview {
+    -webkit-line-clamp: 2;
+    margin-bottom: 12px;
   }
 }
 
@@ -730,17 +754,28 @@ img {
   scroll-snap-align: start;
   cursor: pointer;
   transition: transform 0.18s ease;
+  -webkit-touch-callout: none;
+}
+
+/* iPhone Pro Max Portrait (430-440px): slightly larger, crisp 3-up cards */
+@media (min-width: 410px) and (max-width: 739px) {
+  .media-card {
+    flex: 0 0 132px;
+  }
+  .media-card.wide {
+    flex: 0 0 256px;
+  }
 }
 
 @media (min-width: 740px) {
   .media-card {
-    flex: 0 0 152px;
+    flex: 0 0 156px;
   }
 }
 
 @media (min-width: 1200px) {
   .media-card {
-    flex: 0 0 168px;
+    flex: 0 0 172px;
   }
 }
 
@@ -781,6 +816,8 @@ img {
 }
 
 .card-poster img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -953,7 +990,7 @@ img {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 14px;
+  padding: max(14px, var(--safe-top)) max(14px, var(--safe-right)) max(14px, var(--safe-bottom)) max(14px, var(--safe-left));
 }
 
 .modal-box {
@@ -987,16 +1024,17 @@ img {
   flex-direction: column;
   padding-top: var(--safe-top);
   padding-bottom: var(--safe-bottom);
+  padding-right: var(--safe-right);
   overflow: hidden;
 }
 
 @media (min-width: 520px) {
   .drawer-panel {
-    width: min(92vw, 360px);
+    width: min(92vw, calc(360px + var(--safe-right)));
   }
 }
 
-/* PC Desktop (>= 1200px): Docked side panel next to main content when NOT inside player */
+/* PC & iPad Pro 12.9 Landscape (>= 1200px): Docked side panel next to main content when NOT inside player */
 .drawer-docked {
   position: fixed;
   top: calc(var(--nav-h) + var(--safe-top));
@@ -1008,6 +1046,8 @@ img {
   border-left: 1px solid var(--border-strong);
   display: flex;
   flex-direction: column;
+  padding-right: var(--safe-right);
+  padding-bottom: var(--safe-bottom);
   overflow: hidden;
 }
 
@@ -1105,6 +1145,7 @@ img {
   align-items: center;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   touch-action: manipulation;
 }
 
@@ -1242,16 +1283,34 @@ img {
   background: rgba(255, 255, 255, 0.22);
 }
 
-/* On touch phones (coarse pointer), hardware volume buttons handle volume -> cleaner player bar! */
+/* On iOS/iPadOS touch devices (iPhone Pro Max & iPad Pro), Apple locks video.volume to hardware buttons -> hide slider, keep Mute button! */
 .desktop-volume {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-@media (pointer: coarse) and (max-width: 739px) {
-  .desktop-volume {
+@media (pointer: coarse) {
+  .desktop-volume input[type='range'] {
     display: none;
+  }
+  .icon-btn,
+  .player-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .nav-pill,
+  .chip {
+    min-height: 40px;
+  }
+}
+
+@media (max-height: 500px) {
+  .player-overlay {
+    padding: max(8px, var(--safe-top)) max(14px, var(--safe-right)) max(8px, var(--safe-bottom)) max(14px, var(--safe-left));
+  }
+  .subtitle-layer {
+    bottom: calc(64px + var(--safe-bottom));
   }
 }
 
@@ -1312,8 +1371,8 @@ img {
 /* Dual Subtitles Overlay */
 .subtitle-layer {
   position: absolute;
-  left: 6%;
-  right: 6%;
+  left: max(6%, var(--safe-left));
+  right: max(6%, var(--safe-right));
   bottom: calc(76px + var(--safe-bottom));
   z-index: 8;
   display: flex;
