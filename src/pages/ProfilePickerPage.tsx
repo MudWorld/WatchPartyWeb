@@ -1,29 +1,34 @@
 import React, { useEffect, useState } from 'react';
 import { Camera, Lock, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../core/api';
-import { AvatarCatalogItem, Profile } from '../core/types';
+import { avatarCatalogUrl, contrastTextColor, resolveProfileAvatarUrl } from '../core/avatars';
+import { Profile } from '../core/types';
 import { useApp } from '../state/AppContext';
 import { AvatarCropModal } from '../components/AvatarCropModal';
 
 const COLORS = ['#E50914', '#1E88E5', '#43A047', '#FB8C00', '#8E24AA', '#00ACC1', '#F4511E', '#3949AB'];
 
 export const ProfilePickerPage: React.FC = () => {
-  const { profiles, selectProfile, refreshProfiles, logout, notify, username } = useApp();
+  const { profiles, avatarCatalog, selectProfile, refreshProfiles, logout, notify, username } = useApp();
   const [manage, setManage] = useState(false);
   const [pinTarget, setPinTarget] = useState<Profile | null>(null);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
   const [editProfile, setEditProfile] = useState<Partial<Profile> | null>(null);
-  const [catalog, setCatalog] = useState<AvatarCatalogItem[]>([]);
+  const [catalog, setCatalog] = useState(avatarCatalog);
   const [cropOpen, setCropOpen] = useState(false);
   const [newPin, setNewPin] = useState('');
   const [curPin, setCurPin] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (avatarCatalog.length) {
+      setCatalog(avatarCatalog);
+      return;
+    }
     void api.getAvatarCatalog().then((c) => setCatalog(Array.isArray(c) ? c : [])).catch(() => {});
-  }, []);
+  }, [avatarCatalog]);
 
   const openProfile = async (p: Profile) => {
     if (manage) {
@@ -136,10 +141,18 @@ export const ProfilePickerPage: React.FC = () => {
       <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 14 }}>Konto: {username}</p>
 
       <div className="profiles-grid">
-        {profiles.map((p) => (
+        {profiles.map((p) => {
+          const imgUrl = p.resolved_avatar_url || resolveProfileAvatarUrl(p, catalog);
+          return (
           <div key={p.profile_index} className="profile-tile" onClick={() => void openProfile(p)}>
-            <div className="profile-tile-avatar" style={{ backgroundColor: p.avatar_color_hex || '#E50914' }}>
-              {p.avatar_url ? <img src={p.avatar_url} alt={p.name} /> : (p.name || 'P').slice(0, 1).toUpperCase()}
+            <div
+              className="profile-tile-avatar"
+              style={{
+                backgroundColor: p.avatar_color_hex || '#E50914',
+                color: contrastTextColor(p.avatar_color_hex),
+              }}
+            >
+              {imgUrl ? <img src={imgUrl} alt={p.name} /> : (p.name || 'P').slice(0, 1).toUpperCase()}
               {manage && (
                 <div
                   style={{
@@ -149,6 +162,7 @@ export const ProfilePickerPage: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
+                    color: '#fff',
                   }}
                 >
                   <Pencil size={26} />
@@ -160,7 +174,8 @@ export const ProfilePickerPage: React.FC = () => {
               {p.pin_enabled && <Lock size={13} color="var(--text-muted)" />}
             </div>
           </div>
-        ))}
+          );
+        })}
 
         {profiles.length < 6 && (
           <div className="profile-tile" onClick={startCreate}>
@@ -220,13 +235,21 @@ export const ProfilePickerPage: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 16 }}>
               <div
                 className="profile-tile-avatar"
-                style={{ width: 78, height: 78, backgroundColor: editProfile.avatar_color_hex || '#E50914' }}
+                style={{
+                  width: 78,
+                  height: 78,
+                  backgroundColor: editProfile.avatar_color_hex || '#E50914',
+                  color: contrastTextColor(editProfile.avatar_color_hex),
+                }}
               >
-                {editProfile.avatar_url ? (
-                  <img src={editProfile.avatar_url} alt="" />
-                ) : (
-                  (editProfile.name || 'P').slice(0, 1).toUpperCase()
-                )}
+                {(() => {
+                  const previewUrl = editProfile.resolved_avatar_url || resolveProfileAvatarUrl(editProfile, catalog);
+                  return previewUrl ? (
+                    <img src={previewUrl} alt="" />
+                  ) : (
+                    (editProfile.name || 'P').slice(0, 1).toUpperCase()
+                  );
+                })()}
               </div>
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <input
@@ -239,10 +262,12 @@ export const ProfilePickerPage: React.FC = () => {
                   <button className="btn btn-secondary btn-sm" onClick={() => setCropOpen(true)}>
                     <Camera size={14} /> Eigenes Bild hochladen
                   </button>
-                  {editProfile.avatar_url && (
+                  {(editProfile.avatar_url || editProfile.avatar_id || editProfile.resolved_avatar_url) && (
                     <button
                       className="btn btn-ghost btn-sm"
-                      onClick={() => setEditProfile({ ...editProfile, avatar_url: null, avatar_id: null })}
+                      onClick={() =>
+                        setEditProfile({ ...editProfile, avatar_url: null, avatar_id: null, resolved_avatar_url: null })
+                      }
                     >
                       Bild entfernen
                     </button>
@@ -274,23 +299,34 @@ export const ProfilePickerPage: React.FC = () => {
               <div style={{ marginBottom: 14 }}>
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 8 }}>Avatare</div>
                 <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6 }}>
-                  {catalog.slice(0, 24).map((av) => {
-                    const url = av.url || av.image_url || (av.path ? `/storage/v1/object/public/avatars/${av.path}` : '');
+                  {catalog.map((av) => {
+                    const url = avatarCatalogUrl(av);
                     if (!url) return null;
+                    const selected = editProfile.avatar_id === av.id && !editProfile.avatar_url;
                     return (
                       <button
                         key={av.id || url}
-                        onClick={() => setEditProfile({ ...editProfile, avatar_url: url, avatar_id: av.id })}
+                        title={av.display_name || av.name || av.id}
+                        onClick={() =>
+                          setEditProfile({
+                            ...editProfile,
+                            avatar_url: null,
+                            avatar_id: av.id,
+                            resolved_avatar_url: url,
+                            avatar_color_hex: av.bg_color || editProfile.avatar_color_hex || '#1E88E5',
+                          })
+                        }
                         style={{
-                          width: 48,
-                          height: 48,
+                          width: 52,
+                          height: 52,
                           borderRadius: 12,
                           overflow: 'hidden',
                           flexShrink: 0,
-                          border: editProfile.avatar_url === url ? '2px solid var(--accent)' : '1px solid var(--border)',
+                          background: av.bg_color || '#1c2030',
+                          border: selected ? '2.5px solid var(--accent)' : '1px solid var(--border)',
                         }}
                       >
-                        <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <img src={url} alt={av.display_name || ''} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       </button>
                     );
                   })}
@@ -356,7 +392,7 @@ export const ProfilePickerPage: React.FC = () => {
         <AvatarCropModal
           profileIndex={editProfile.profile_index}
           onUploaded={(url) => {
-            setEditProfile((prev) => (prev ? { ...prev, avatar_url: url, avatar_id: null } : prev));
+            setEditProfile((prev) => (prev ? { ...prev, avatar_url: url, resolved_avatar_url: url, avatar_id: null } : prev));
             setCropOpen(false);
           }}
           onClose={() => setCropOpen(false)}

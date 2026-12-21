@@ -25,6 +25,7 @@ export interface Profile {
   uses_primary_plugins: boolean;
   avatar_id?: string | null;
   avatar_url?: string | null;
+  resolved_avatar_url?: string | null;
   pin_enabled: boolean;
   pin_locked_until?: string | null;
 }
@@ -32,9 +33,12 @@ export interface Profile {
 export interface AvatarCatalogItem {
   id: string;
   name?: string;
+  display_name?: string;
   category?: string;
+  bg_color?: string;
   url?: string;
   image_url?: string;
+  storage_path?: string;
   path?: string;
 }
 

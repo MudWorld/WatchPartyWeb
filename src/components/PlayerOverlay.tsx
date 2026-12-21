@@ -151,7 +151,10 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
   const suppressPartyBroadcastRef = useRef(false);
   const nudgingRef = useRef(false);
   const hideTimerRef = useRef<number | null>(null);
+  const singleTapTimerRef = useRef<number | null>(null);
   const lastTapRef = useRef<{ at: number; side: 'left' | 'right' } | null>(null);
+  const controlsVisibleRef = useRef(controlsVisible);
+  controlsVisibleRef.current = controlsVisible;
   const activeStreamRef = useRef<StreamCandidate | null>(null);
   activeStreamRef.current = activeStream;
   const allStreamsRef = useRef<StreamCandidate[]>([]);
@@ -206,7 +209,7 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
     };
   }, []);
 
-  // Auto-hide controls
+  // Auto-hide controls (4.5s for comfortable iPhone/iPad touch interaction)
   const pokeControls = useCallback(() => {
     setControlsVisible(true);
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
@@ -214,13 +217,14 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
       if (!videoRef.current?.paused && !sidePanel) {
         setControlsVisible(false);
       }
-    }, 3500);
+    }, 4500);
   }, [sidePanel]);
 
   useEffect(() => {
     pokeControls();
     return () => {
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
+      if (singleTapTimerRef.current) window.clearTimeout(singleTapTimerRef.current);
     };
   }, [pokeControls]);
 
@@ -1025,23 +1029,45 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
     return () => window.removeEventListener('keydown', onKey);
   }, [activeSkip, onClose, seekTo, sidePanel, togglePlay]);
 
-  // Tap / Double-tap ±10s gesture on video surface
+  // Tap / Double-tap ±10s gesture on video surface (iOS Safari touch-safe: mousemove never fights click!)
   const handleVideoTap = (e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('.player-interactive')) return;
+    if ((e.target as HTMLElement).closest('.player-interactive')) {
+      // Keep controls alive while tapping any button or seek bar
+      pokeControls();
+      return;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const side: 'left' | 'right' = x < rect.width / 2 ? 'left' : 'right';
     const now = Date.now();
-    if (lastTapRef.current && now - lastTapRef.current.at < 300 && lastTapRef.current.side === side) {
+
+    if (lastTapRef.current && now - lastTapRef.current.at < 280 && lastTapRef.current.side === side) {
+      if (singleTapTimerRef.current) {
+        window.clearTimeout(singleTapTimerRef.current);
+        singleTapTimerRef.current = null;
+      }
       lastTapRef.current = null;
       const delta = side === 'left' ? -10 : 10;
       seekTo((videoRef.current?.currentTime || 0) + delta);
       setDoubleTapHint(delta > 0 ? '+10 s' : '-10 s');
       window.setTimeout(() => setDoubleTapHint(null), 650);
+      return;
+    }
+
+    lastTapRef.current = { at: now, side };
+    if (!controlsVisibleRef.current) {
+      // Instant show on single tap when hidden — stays visible 4.5s!
+      pokeControls();
     } else {
-      lastTapRef.current = { at: now, side };
-      if (controlsVisible) setControlsVisible(false);
-      else pokeControls();
+      // Delay hide slightly so a 2nd tap (±10s double-tap) can cancel hiding
+      if (singleTapTimerRef.current) window.clearTimeout(singleTapTimerRef.current);
+      singleTapTimerRef.current = window.setTimeout(() => {
+        singleTapTimerRef.current = null;
+        if (!videoRef.current?.paused && !sidePanel) {
+          if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
+          setControlsVisible(false);
+        }
+      }, 240);
     }
   };
 
@@ -1082,7 +1108,10 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
     <div
       ref={rootRef}
       className={`player-root ${!controlsVisible && !paused && !sidePanel ? 'hide-cursor' : ''}`}
-      onMouseMove={pokeControls}
+      onPointerMove={(e) => {
+        // Only reveal on real desktop mouse movement — never on iOS touch synthetic events!
+        if (e.pointerType === 'mouse') pokeControls();
+      }}
       onClick={handleVideoTap}
     >
       <video

@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
+import { contrastTextColor } from '../core/avatars';
 import { api } from '../core/api';
 import { searchTmdb } from '../core/tmdb';
 import { isLobbyMedia, isPartyHost, partyMediaKey, pollLeader, pollVoteCount } from '../core/partySync';
@@ -387,7 +388,13 @@ export const FriendsPartyPanel: React.FC<FriendsPartyPanelProps> = ({
                           style={{ padding: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 0 }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <div className="avatar-circle" style={{ backgroundColor: m.avatar_color || '#E50914' }}>
+                            <div
+                              className="avatar-circle"
+                              style={{
+                                backgroundColor: m.avatar_color || '#E50914',
+                                color: contrastTextColor(m.avatar_color),
+                              }}
+                            >
                               {m.avatar_url ? <img src={m.avatar_url} alt="" /> : m.display_name.slice(0, 1).toUpperCase()}
                             </div>
                             <div>
@@ -919,7 +926,14 @@ export const FriendsPartyPanel: React.FC<FriendsPartyPanelProps> = ({
                               setFriendSubTab('chat');
                             }}
                           >
-                            <div className="avatar-circle" style={{ backgroundColor: f.avatar_color || '#1E88E5', position: 'relative' }}>
+                            <div
+                              className="avatar-circle"
+                              style={{
+                                backgroundColor: f.avatar_color || '#1E88E5',
+                                color: contrastTextColor(f.avatar_color),
+                                position: 'relative',
+                              }}
+                            >
                               {f.avatar_url ? <img src={f.avatar_url} alt="" /> : f.name.slice(0, 1).toUpperCase()}
                             </div>
                             <div style={{ minWidth: 0 }}>

@@ -10,6 +10,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
+import { contrastTextColor } from '../core/avatars';
 
 export const Navbar: React.FC = () => {
   const {
@@ -122,12 +123,15 @@ export const Navbar: React.FC = () => {
 
           <button
             className="avatar-circle"
-            style={{ backgroundColor: activeProfile?.avatar_color_hex || '#E50914' }}
+            style={{
+              backgroundColor: activeProfile?.avatar_color_hex || '#E50914',
+              color: contrastTextColor(activeProfile?.avatar_color_hex),
+            }}
             onClick={switchProfileScreen}
             title={`Profil: ${activeProfile?.name || ''} (wechseln)`}
           >
-            {activeProfile?.avatar_url ? (
-              <img src={activeProfile.avatar_url} alt={activeProfile.name} />
+            {(activeProfile?.resolved_avatar_url || activeProfile?.avatar_url) ? (
+              <img src={activeProfile.resolved_avatar_url || activeProfile.avatar_url || ''} alt={activeProfile.name} />
             ) : (
               (activeProfile?.name || 'W').slice(0, 1).toUpperCase()
             )}

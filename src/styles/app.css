@@ -730,6 +730,7 @@ img {
 
 .row-track {
   display: flex;
+  align-items: flex-start;
   gap: 11px;
   overflow-x: auto;
   padding-bottom: 8px;
@@ -748,50 +749,63 @@ img {
   }
 }
 
+/* Strict width + max-width + min-width: 0 fixes Safari Flexbox expanding cards with long nowrap titles! */
 .media-card {
   position: relative;
   flex: 0 0 124px;
+  width: 124px;
+  max-width: 124px;
+  min-width: 0;
+  overflow: hidden;
   scroll-snap-align: start;
   cursor: pointer;
   transition: transform 0.18s ease;
   -webkit-touch-callout: none;
 }
 
+.media-card.wide {
+  flex: 0 0 236px;
+  width: 236px;
+  max-width: 236px;
+}
+
 /* iPhone Pro Max Portrait (430-440px): slightly larger, crisp 3-up cards */
 @media (min-width: 410px) and (max-width: 739px) {
   .media-card {
     flex: 0 0 132px;
+    width: 132px;
+    max-width: 132px;
   }
   .media-card.wide {
     flex: 0 0 256px;
+    width: 256px;
+    max-width: 256px;
   }
 }
 
 @media (min-width: 740px) {
   .media-card {
     flex: 0 0 156px;
+    width: 156px;
+    max-width: 156px;
+  }
+  .media-card.wide {
+    flex: 0 0 272px;
+    width: 272px;
+    max-width: 272px;
   }
 }
 
 @media (min-width: 1200px) {
   .media-card {
     flex: 0 0 172px;
+    width: 172px;
+    max-width: 172px;
   }
-}
-
-.media-card.wide {
-  flex: 0 0 236px;
-}
-
-@media (min-width: 740px) {
-  .media-card.wide {
-    flex: 0 0 272px;
-  }
-}
-
-@media (min-width: 1200px) {
   .media-card.wide {
     flex: 0 0 304px;
+    width: 304px;
+    max-width: 304px;
   }
 }
 
@@ -916,6 +930,8 @@ img {
 .media-grid .media-card {
   flex: none;
   width: 100%;
+  max-width: none;
+  min-width: 0;
 }
 
 /* Chips & Pills */

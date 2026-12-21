@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { avatarCatalogUrl, contrastTextColor, resolveProfileAvatarUrl } from './avatars';
 import {
   classifyStreamFormat,
   classifyStreamLanguage,
@@ -101,5 +102,22 @@ describe('Subtitles & SkipIntro labels', () => {
     expect(skipLabelFor('outro')).toBe('Ende überspringen');
     expect(skipLabelFor('credits')).toBe('Abspann überspringen');
     expect(skipLabelFor('post_credits')).toBe('Zur Abspannszene');
+  });
+});
+
+describe('Avatar resolution & contrast', () => {
+  it('resolves catalog avatar_id via storage_path and prefers custom avatar_url', () => {
+    const catalog = [
+      { id: 'avatar_jack_sparrow', display_name: 'Jack Sparrow', storage_path: 'avatar_jack_sparrow_1772786396797.png', bg_color: '#F8F8F8' },
+    ];
+    expect(avatarCatalogUrl(catalog[0])).toBe('/storage/v1/object/public/avatars/avatar_jack_sparrow_1772786396797.png');
+    expect(resolveProfileAvatarUrl({ avatar_id: 'avatar_jack_sparrow', avatar_url: null }, catalog)).toBe(
+      '/storage/v1/object/public/avatars/avatar_jack_sparrow_1772786396797.png',
+    );
+    expect(
+      resolveProfileAvatarUrl({ avatar_id: 'avatar_jack_sparrow', avatar_url: 'https://sync.mudworld.space/storage/v1/object/public/avatars/custom-123.jpg' }, catalog),
+    ).toBe('https://sync.mudworld.space/storage/v1/object/public/avatars/custom-123.jpg');
+    expect(contrastTextColor('#F8F8F8')).toBe('#11131d');
+    expect(contrastTextColor('#1E88E5')).toBe('#ffffff');
   });
 });

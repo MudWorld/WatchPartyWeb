@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../core/api';
+import { enrichProfileAvatars, toAbsoluteAvatarUrl } from '../core/avatars';
 import { realtimeHub } from '../core/realtime';
 import { detectDeviceLabel, getOrCreateDeviceId, lsGet, lsSet } from '../core/storage';
 import { setTmdbApiKey } from '../core/tmdb';
@@ -17,6 +18,7 @@ import {
   ActiveParty,
   AddonEntry,
   AuthSession,
+  AvatarCatalogItem,
   FriendMessage,
   FriendsState,
   LibraryItem,
@@ -57,6 +59,7 @@ interface AppContextValue {
   deviceLabel: string;
 
   profiles: Profile[];
+  avatarCatalog: AvatarCatalogItem[];
   activeProfile: Profile | null;
   profileChosen: boolean;
 
@@ -227,6 +230,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isAdmin, setIsAdmin] = useState(false);
 
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [avatarCatalog, setAvatarCatalog] = useState<AvatarCatalogItem[]>([]);
+  const avatarCatalogRef = useRef<AvatarCatalogItem[]>([]);
   const [activeProfile, setActiveProfile] = useState<Profile | null>(null);
   const [profileChosen, setProfileChosen] = useState(false);
 
@@ -445,15 +450,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const refreshProfiles = useCallback(async () => {
-    let list = await api.pullProfiles().catch(() => []);
+    const [rawList, rawCatalog] = await Promise.all([
+      api.pullProfiles().catch(() => []),
+      avatarCatalogRef.current.length
+        ? Promise.resolve(avatarCatalogRef.current)
+        : api.getAvatarCatalog().catch(() => []),
+    ]);
+    const catalog = Array.isArray(rawCatalog) ? rawCatalog : [];
+    if (catalog.length) {
+      avatarCatalogRef.current = catalog;
+      setAvatarCatalog(catalog);
+    }
+    let list = rawList;
     if (!list.length) {
       // Ensure at least Profile 1 exists
       const name = api.getUsername();
       await api.pushProfiles([{ profile_index: 1, name, avatar_color_hex: '#E50914' }]).catch(() => {});
       list = await api.pullProfiles().catch(() => []);
     }
-    setProfiles(list);
-    return list;
+    const enriched = enrichProfileAvatars(list, avatarCatalogRef.current);
+    setProfiles(enriched);
+    setActiveProfile((prev) =>
+      prev ? enriched.find((p) => p.profile_index === prev.profile_index) || prev : prev,
+    );
+    return enriched;
   }, []);
 
   const selectProfile = useCallback(
@@ -993,7 +1013,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           media: media || lobbyPartyMedia(),
           playback: initialPlayback ?? null,
           display_name: prof.name || api.getUsername(),
-          avatar_url: prof.avatar_url || null,
+          avatar_url: toAbsoluteAvatarUrl(prof.resolved_avatar_url || prof.avatar_url),
           avatar_color: prof.avatar_color_hex || '#E50914',
           profile_index: prof.profile_index,
         });
@@ -1029,7 +1049,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           code,
           device_id: deviceId,
           display_name: prof.name || api.getUsername(),
-          avatar_url: prof.avatar_url || null,
+          avatar_url: toAbsoluteAvatarUrl(prof.resolved_avatar_url || prof.avatar_url),
           avatar_color: prof.avatar_color_hex || '#E50914',
           profile_index: prof.profile_index,
         });
@@ -1235,7 +1255,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const prof = activeProfileRef.current;
     if (!prof || prof.profile_index !== 1) return;
     const [st, home] = await Promise.all([
-      api.friendsState(prof.avatar_url ?? undefined).catch(() => null),
+      api.friendsState(toAbsoluteAvatarUrl(prof.resolved_avatar_url || prof.avatar_url) ?? undefined).catch(() => null),
       api.friendsHome().catch(() => ({ recommended: [], watchlists: [] })),
     ]);
     if (st) setFriendsState(st);
@@ -1444,6 +1464,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     deviceId,
     deviceLabel,
     profiles,
+    avatarCatalog,
     activeProfile,
     profileChosen,
     watchProgress,
