@@ -132,7 +132,7 @@ img {
   }
 }
 
-/* Top Navbar */
+/* Top Navbar (solid opaque #090a0f prevents iOS/iPadOS 26 Liquid Glass top scroll-edge blur!) */
 .topbar {
   position: fixed;
   top: 0;
@@ -141,9 +141,7 @@ img {
   z-index: 40;
   padding-top: var(--safe-top);
   height: calc(var(--nav-h) + var(--safe-top));
-  background: linear-gradient(180deg, rgba(9, 10, 15, 0.96) 0%, rgba(9, 10, 15, 0.78) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: #090a0f;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -1182,7 +1180,7 @@ img {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: max(12px, var(--safe-top)) max(14px, var(--safe-right)) max(12px, var(--safe-bottom)) max(14px, var(--safe-left));
+  padding: max(14px, calc(var(--safe-top) + 6px)) max(14px, var(--safe-right)) max(12px, var(--safe-bottom)) max(14px, var(--safe-left));
   background:
     linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0) 26%),
     linear-gradient(0deg, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0) 36%);

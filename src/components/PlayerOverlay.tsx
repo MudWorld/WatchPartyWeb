@@ -193,8 +193,13 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
     return null;
   }, [request]);
 
-  // Keep screen awake during playback on supported browsers
+  // Keep screen awake & lock page scroll during playback (prevents iOS/iPadOS scroll-edge blur over video)
   useEffect(() => {
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+
     const wl = (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock;
     if (wl) {
       wl.request('screen')
@@ -204,6 +209,8 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
         .catch(() => {});
     }
     return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
       void wakeLockRef.current?.release().catch(() => {});
       wakeLockRef.current = null;
     };
