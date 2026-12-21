@@ -35,21 +35,18 @@
 }
 
 html,
-body {
+body,
+#root {
   margin: 0;
   padding: 0;
+  width: 100%;
+  height: 100%;
   background: var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
-  min-height: 100dvh;
-  overscroll-behavior-y: none;
-}
-
-body {
-  padding-left: var(--safe-left);
-  padding-right: var(--safe-right);
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 button,
@@ -101,19 +98,42 @@ img {
 
 /* ============================================================================
  * ADAPTIVE SHELL: iPhone (< 740px) | iPad (740px-1199px) | PC (>= 1200px)
+ * Uses locked viewport + internal .app-main scroll container so iOS/iPadOS 26
+ * NEVER scrolls movies above .topbar into the status bar zone!
  * ========================================================================== */
 .app-shell {
-  min-height: 100dvh;
+  position: fixed;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  padding-top: calc(var(--nav-h) + var(--safe-top));
-  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px);
-  transition: padding-right 0.22s ease;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.app-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+.app-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+  padding-bottom: 18px;
 }
 
 /* iPad & Desktop (>= 740px): Top Navigation instead of mobile bottom bar */
 @media (min-width: 740px) {
-  .app-shell {
+  .app-main {
     padding-bottom: calc(38px + var(--safe-bottom));
   }
 }
@@ -125,19 +145,10 @@ img {
   }
 }
 
-/* PC Desktop (>= 1200px): Docked Friends & Watch Party Sidebar pushes main cleanly (like PC 0.2.34) */
-@media (min-width: 1200px) {
-  .app-shell.with-docked-panel {
-    padding-right: var(--dock-w);
-  }
-}
-
-/* Top Navbar (solid opaque #090a0f prevents iOS/iPadOS 26 Liquid Glass top scroll-edge blur!) */
+/* Top Navbar (flex child above .app-main: movies clip strictly below this bar!) */
 .topbar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  flex-shrink: 0;
+  position: relative;
   z-index: 40;
   padding-top: var(--safe-top);
   height: calc(var(--nav-h) + var(--safe-top));
@@ -333,20 +344,16 @@ img {
   object-fit: cover;
 }
 
-/* iPhone Bottom Tab Bar (< 740px only; hidden on iPad & PC) */
+/* iPhone Bottom Tab Bar (< 740px only; hidden on iPad & PC; flex footer below .app-main) */
 .bottom-tabbar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  flex-shrink: 0;
+  position: relative;
   z-index: 40;
   padding-bottom: var(--safe-bottom);
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
   height: calc(var(--tabbar-h) + var(--safe-bottom));
-  background: rgba(11, 13, 20, 0.94);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  background: #0b0d14;
   border-top: 1px solid var(--border);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -1048,13 +1055,11 @@ img {
   }
 }
 
-/* PC & iPad Pro 12.9 Landscape (>= 1200px): Docked side panel next to main content when NOT inside player */
+/* PC & iPad Pro 12.9 Landscape (>= 1200px): Docked side panel next to .app-main inside .app-body */
 .drawer-docked {
-  position: fixed;
-  top: calc(var(--nav-h) + var(--safe-top));
-  right: 0;
-  bottom: 0;
   width: var(--dock-w);
+  flex-shrink: 0;
+  height: 100%;
   z-index: 35;
   background: #11131d;
   border-left: 1px solid var(--border-strong);
@@ -1449,12 +1454,15 @@ img {
 
 /* Profile & Auth Screens */
 .center-screen {
-  min-height: 100dvh;
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: max(24px, var(--safe-top)) 18px max(24px, var(--safe-bottom));
+  padding: max(24px, var(--safe-top)) max(18px, var(--safe-right)) max(24px, var(--safe-bottom)) max(18px, var(--safe-left));
   background:
     radial-gradient(circle at 50% 0%, rgba(229, 9, 20, 0.16), transparent 55%),
     var(--bg);

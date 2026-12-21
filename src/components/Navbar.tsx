@@ -12,7 +12,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { contrastTextColor } from '../core/avatars';
 
-export const Navbar: React.FC = () => {
+export const Navbar: React.FC<{ part?: 'top' | 'bottom' }> = ({ part = 'top' }) => {
   const {
     route,
     navigate,
@@ -56,9 +56,36 @@ export const Navbar: React.FC = () => {
     }
   };
 
+  if (part === 'bottom') {
+    return (
+      <nav className="bottom-tabbar" aria-label="Mobile Navigation">
+        <button className={`tab-btn ${isActive('/') ? 'active' : ''}`} onClick={() => navigate('/')}>
+          <Home size={20} />
+          <span>Start</span>
+        </button>
+        <button className={`tab-btn ${isActive('/search') ? 'active' : ''}`} onClick={() => navigate('/search')}>
+          <Search size={20} />
+          <span>Suche</span>
+        </button>
+        <button className={`tab-btn ${isActive('/library') ? 'active' : ''}`} onClick={() => navigate('/library')}>
+          <Bookmark size={20} />
+          <span>Merkliste</span>
+        </button>
+        <button className="tab-btn" style={{ position: 'relative' }} onClick={openSocial}>
+          <Users size={20} color={party ? 'var(--accent)' : undefined} />
+          <span>{party ? party.code : isMainProfile ? 'Freunde' : 'Party'}</span>
+          {unreadFriends > 0 && <span className="badge-count" style={{ top: 2, right: 12 }}>{unreadFriends}</span>}
+        </button>
+        <button className={`tab-btn ${isActive('/settings') || isActive('/stats') ? 'active' : ''}`} onClick={() => navigate('/settings')}>
+          <Settings size={20} />
+          <span>Mehr</span>
+        </button>
+      </nav>
+    );
+  }
+
   return (
-    <>
-      <header className="topbar">
+    <header className="topbar">
         <button className="topbar-brand" onClick={() => navigate('/')} aria-label="WatchParty Startseite">
           <img src="/web/icons/icon-192.png" alt="WatchParty" />
           <span className="hide-tablet-compact">WatchParty</span>
@@ -138,31 +165,5 @@ export const Navbar: React.FC = () => {
           </button>
         </div>
       </header>
-
-      {/* Mobile Bottom Tab Bar (Safari Home Screen native navigation) */}
-      <nav className="bottom-tabbar" aria-label="Mobile Navigation">
-        <button className={`tab-btn ${isActive('/') ? 'active' : ''}`} onClick={() => navigate('/')}>
-          <Home size={20} />
-          <span>Start</span>
-        </button>
-        <button className={`tab-btn ${isActive('/search') ? 'active' : ''}`} onClick={() => navigate('/search')}>
-          <Search size={20} />
-          <span>Suche</span>
-        </button>
-        <button className={`tab-btn ${isActive('/library') ? 'active' : ''}`} onClick={() => navigate('/library')}>
-          <Bookmark size={20} />
-          <span>Merkliste</span>
-        </button>
-        <button className="tab-btn" style={{ position: 'relative' }} onClick={openSocial}>
-          <Users size={20} color={party ? 'var(--accent)' : undefined} />
-          <span>{party ? party.code : isMainProfile ? 'Freunde' : 'Party'}</span>
-          {unreadFriends > 0 && <span className="badge-count" style={{ top: 2, right: 12 }}>{unreadFriends}</span>}
-        </button>
-        <button className={`tab-btn ${isActive('/settings') || isActive('/stats') ? 'active' : ''}`} onClick={() => navigate('/settings')}>
-          <Settings size={20} />
-          <span>Mehr</span>
-        </button>
-      </nav>
-    </>
   );
 };

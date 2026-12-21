@@ -76,12 +76,27 @@ const Shell: React.FC = () => {
 
   return (
     <div className={`app-shell ${dockedOpen ? 'with-docked-panel' : ''}`}>
-      <Navbar />
-      <main style={{ flex: 1 }}>{renderPage()}</main>
+      <Navbar part="top" />
 
-      {friendsDrawerOpen && !playback && (
+      <div className="app-body">
+        <main id="app-main" className="app-main">
+          {renderPage()}
+        </main>
+
+        {dockedOpen && (
+          <FriendsPartyPanel
+            docked
+            initialTab={friendsDrawerTab}
+            onClose={() => setFriendsDrawerOpen(false)}
+          />
+        )}
+      </div>
+
+      <Navbar part="bottom" />
+
+      {friendsDrawerOpen && !playback && !isDesktopDock && (
         <FriendsPartyPanel
-          docked={isDesktopDock}
+          docked={false}
           initialTab={friendsDrawerTab}
           onClose={() => setFriendsDrawerOpen(false)}
         />

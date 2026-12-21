@@ -354,7 +354,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       window.history.pushState({}, '', full);
     }
     setRoute(clean);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    const scroller = document.getElementById('app-main');
+    if (scroller) scroller.scrollTop = 0;
+    else window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
   useEffect(() => {
