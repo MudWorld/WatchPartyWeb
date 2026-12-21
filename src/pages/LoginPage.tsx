@@ -59,7 +59,6 @@ export const LoginPage: React.FC = () => {
               autoCorrect="off"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="z. B. Jordan"
               required
             />
           </div>
@@ -74,7 +73,6 @@ export const LoginPage: React.FC = () => {
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
               required
             />
           </div>
@@ -90,7 +88,6 @@ export const LoginPage: React.FC = () => {
                 autoCapitalize="characters"
                 value={invite}
                 onChange={(e) => setInvite(e.target.value)}
-                placeholder="XXXXXX-XXXXXX-XXXXXX"
                 required
               />
             </div>
