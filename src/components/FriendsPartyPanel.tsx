@@ -26,6 +26,7 @@ import { FriendEntry, MediaSummary, PartyMedia } from '../core/types';
 
 interface FriendsPartyPanelProps {
   inPlayer?: boolean;
+  docked?: boolean;
   initialTab?: 'friends' | 'party';
   currentMedia?: PartyMedia;
   onClose: () => void;
@@ -46,6 +47,7 @@ function fmtRelative(ms?: number): string {
 
 export const FriendsPartyPanel: React.FC<FriendsPartyPanelProps> = ({
   inPlayer = false,
+  docked = false,
   initialTab,
   currentMedia,
   onClose,
@@ -208,9 +210,8 @@ export const FriendsPartyPanel: React.FC<FriendsPartyPanelProps> = ({
   const host = isPartyHost(party);
   const pollLeaderMedia = partyPoll ? pollLeader(partyPoll) : null;
 
-  return (
-    <div className="drawer-backdrop" onClick={onClose}>
-      <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+  const panelInner = (
+      <div className={docked ? 'drawer-docked' : 'drawer-panel'} onClick={(e) => e.stopPropagation()}>
         {/* Top Switcher: Freunde | Watch Party (PC 0.2.34) */}
         <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div style={{ display: 'inline-flex', background: 'rgba(255,255,255,0.07)', borderRadius: 10, padding: 3 }}>
@@ -1085,6 +1086,12 @@ export const FriendsPartyPanel: React.FC<FriendsPartyPanelProps> = ({
           </div>
         )}
       </div>
+  );
+
+  if (docked) return panelInner;
+  return (
+    <div className="drawer-backdrop" onClick={onClose}>
+      {panelInner}
     </div>
   );
 };

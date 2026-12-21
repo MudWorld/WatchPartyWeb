@@ -157,6 +157,10 @@ interface AppContextValue {
   remoteDevices: RemoteDevice[];
   sendRemoteCommand: (deviceId: string, action: string, value?: number, media?: { type: string; id: string; season?: number; episode?: number; title: string; poster?: string }) => void;
 
+  // Chrome / Desktop PWA Install Prompt
+  canInstallPwa: boolean;
+  promptInstallPwa: () => Promise<boolean>;
+
   // Toasts
   toasts: ToastItem[];
   notify: (text: string, kind?: 'info' | 'ok' | 'err', actionLabel?: string, onAction?: () => void) => void;
@@ -263,6 +267,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Remote devices
   const [remoteDevices, setRemoteDevices] = useState<RemoteDevice[]>([]);
+
+  // Chrome / Edge / Android PWA Install Prompt
+  const deferredInstallRef = useRef<{ prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null>(null);
+  const [canInstallPwa, setCanInstallPwa] = useState(false);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      deferredInstallRef.current = e as unknown as { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+      setCanInstallPwa(true);
+    };
+    const onInstalled = () => {
+      deferredInstallRef.current = null;
+      setCanInstallPwa(false);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const promptInstallPwa = useCallback(async () => {
+    const ev = deferredInstallRef.current;
+    if (!ev) return false;
+    try {
+      await ev.prompt();
+      const choice = await ev.userChoice;
+      if (choice?.outcome === 'accepted') {
+        deferredInstallRef.current = null;
+        setCanInstallPwa(false);
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  }, []);
 
   // Toasts
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -1469,6 +1512,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     acceptFriendAsk,
     remoteDevices,
     sendRemoteCommand,
+    canInstallPwa,
+    promptInstallPwa,
     toasts,
     notify,
     dismissToast,

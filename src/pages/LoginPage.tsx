@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { LogIn, Share, UserPlus } from 'lucide-react';
+import { Download, LogIn, Share, UserPlus } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { isIosSafari, isStandalonePwa } from '../core/storage';
 
 export const LoginPage: React.FC = () => {
-  const { login, register } = useApp();
+  const { login, register, canInstallPwa, promptInstallPwa } = useApp();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -119,6 +119,16 @@ export const LoginPage: React.FC = () => {
             {mode === 'login' ? 'Mit Einladungscode registrieren' : 'Zurück zur Anmeldung'}
           </button>
         </div>
+
+        {canInstallPwa && (
+          <button
+            className="btn btn-secondary"
+            style={{ width: '100%', marginTop: 14 }}
+            onClick={() => void promptInstallPwa()}
+          >
+            <Download size={16} /> WatchParty als App installieren (Chrome)
+          </button>
+        )}
 
         {showSafariHint && (
           <div

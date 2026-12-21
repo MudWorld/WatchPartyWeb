@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Copy,
+  Download,
   KeyRound,
   LogOut,
   Pause,
@@ -38,6 +39,8 @@ export const SettingsPage: React.FC = () => {
     sendRemoteCommand,
     notify,
     navigate,
+    canInstallPwa,
+    promptInstallPwa,
   } = useApp();
 
   // Addons
@@ -137,16 +140,23 @@ export const SettingsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Safari Home Screen Guide */}
+      {/* Safari & Chrome App-Installation */}
       <section className="surface" style={{ padding: 16 }}>
-        <h3 style={{ margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Share size={18} color="var(--accent)" />
-          {isStandalonePwa() ? 'Läuft als Home-Bildschirm-App' : 'Auf den Home-Bildschirm legen (iPhone / iPad)'}
-        </h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
+          <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Share size={18} color="var(--accent)" />
+            {isStandalonePwa() ? 'Läuft als installierte App' : 'Als App installieren (Safari & Chrome)'}
+          </h3>
+          {canInstallPwa && !isStandalonePwa() && (
+            <button className="btn btn-primary btn-sm" onClick={() => void promptInstallPwa()}>
+              <Download size={15} /> Jetzt in Chrome installieren
+            </button>
+          )}
+        </div>
         <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
           {isStandalonePwa()
-            ? 'Perfekt! WatchParty läuft im eigenen Vollbild-Modus ohne Safari-Leiste. Deine Anmeldung bleibt dauerhaft gespeichert.'
-            : 'Öffne diese Seite in Safari, tippe unten (oder oben) auf Teilen und wähle „Zum Home-Bildschirm“. Danach startet WatchParty mit eigenem Icon im Vollbild ohne Adressleiste – ganz ohne Sideloadly!'}
+            ? 'Perfekt! WatchParty läuft im eigenen App-Fenster ohne Browser-Leiste. Deine Anmeldung bleibt dauerhaft gespeichert.'
+            : 'Auf iPhone & iPad (Safari): Teilen → „Zum Home-Bildschirm“. Auf PC, Mac & Android (Chrome/Edge): oben rechts auf „App“ oder das Installieren-Symbol in der Adressleiste klicken.'}
         </p>
       </section>
 

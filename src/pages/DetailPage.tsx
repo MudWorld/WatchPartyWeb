@@ -286,33 +286,40 @@ export const DetailPage: React.FC<DetailPageProps> = ({ mediaType, contentId }) 
             <ArrowLeft size={16} /> Zurück
           </button>
 
-          {detail.logo ? (
-            <img
-              src={detail.logo}
-              alt={detail.title}
-              style={{ maxHeight: 86, maxWidth: 'min(80vw, 420px)', objectFit: 'contain', marginBottom: 14 }}
-            />
-          ) : (
-            <h1 className="hero-title">{detail.title}</h1>
-          )}
-
-          <div className="hero-meta">
-            {detail.year && <span>{detail.year}</span>}
-            {detail.runtime && <span>{detail.runtime} Min.</span>}
-            {detail.rating && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#ffd166' }}>
-                <Star size={14} fill="#ffd166" /> {detail.rating.toFixed(1)}
-              </span>
+          <div className="detail-hero-grid">
+            {detail.poster && (
+              <div className="detail-poster-desktop">
+                <img src={detail.poster} alt={detail.title} />
+              </div>
             )}
-            {detail.genres?.slice(0, 4).map((g) => (
-              <span key={g} className="tag">{g}</span>
-            ))}
-          </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {detail.logo ? (
+                <img
+                  src={detail.logo}
+                  alt={detail.title}
+                  style={{ maxHeight: 86, maxWidth: 'min(80vw, 420px)', objectFit: 'contain', marginBottom: 14 }}
+                />
+              ) : (
+                <h1 className="hero-title">{detail.title}</h1>
+              )}
 
-          {detail.overview && <p className="hero-overview" style={{ WebkitLineClamp: 5 }}>{detail.overview}</p>}
+              <div className="hero-meta">
+                {detail.year && <span>{detail.year}</span>}
+                {detail.runtime && <span>{detail.runtime} Min.</span>}
+                {detail.rating && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#ffd166' }}>
+                    <Star size={14} fill="#ffd166" /> {detail.rating.toFixed(1)}
+                  </span>
+                )}
+                {detail.genres?.slice(0, 4).map((g) => (
+                  <span key={g} className="tag">{g}</span>
+                ))}
+              </div>
 
-          {/* Primary Action Bar */}
-          <div className="hero-actions" style={{ marginBottom: 14 }}>
+              {detail.overview && <p className="hero-overview" style={{ WebkitLineClamp: 5 }}>{detail.overview}</p>}
+
+              {/* Primary Action Bar */}
+              <div className="hero-actions" style={{ marginBottom: 14 }}>
             <button className="btn btn-white" onClick={handlePrimaryPlay}>
               <Play size={18} fill="#101218" />
               {latestProgress && latestProgress.position > 15_000
@@ -435,6 +442,8 @@ export const DetailPage: React.FC<DetailPageProps> = ({ mediaType, contentId }) 
               </button>
             ))}
           </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -487,7 +496,7 @@ export const DetailPage: React.FC<DetailPageProps> = ({ mediaType, contentId }) 
                     </div>
 
                     <div
-                      style={{ minWidth: 0, cursor: 'pointer' }}
+                      className="episode-info"
                       onClick={() =>
                         startPlayback(ep.season, ep.episode, ep.title, pct > 3 && pct < 92 && prog ? Math.floor(prog.position / 1000) : 0)
                       }
@@ -520,13 +529,13 @@ export const DetailPage: React.FC<DetailPageProps> = ({ mediaType, contentId }) 
                       )}
                     </div>
 
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    <div className="episode-actions">
                       <button
-                        className="icon-btn"
+                        className="btn btn-secondary btn-sm"
                         title="Quellen wählen"
                         onClick={() => setPickerTarget({ season: ep.season, episode: ep.episode, episodeTitle: ep.title })}
                       >
-                        <ListVideo size={16} />
+                        <ListVideo size={15} /> <span className="hide-xs">Quellen</span>
                       </button>
                       <button
                         className="icon-btn"

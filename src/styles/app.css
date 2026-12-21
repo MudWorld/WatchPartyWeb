@@ -22,8 +22,9 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
-  --nav-h: 62px;
-  --tabbar-h: 64px;
+  --nav-h: 60px;
+  --tabbar-h: 62px;
+  --dock-w: 360px;
 }
 
 *,
@@ -43,6 +44,7 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
   min-height: 100dvh;
+  overscroll-behavior-y: none;
 }
 
 body {
@@ -64,6 +66,13 @@ button {
   background: transparent;
 }
 
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid rgba(229, 9, 20, 0.75);
+  outline-offset: 2px;
+}
+
 a {
   color: inherit;
   text-decoration: none;
@@ -74,7 +83,7 @@ img {
   max-width: 100%;
 }
 
-/* Scrollbars */
+/* Scrollbars (Chrome & Safari) */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -83,22 +92,36 @@ img {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 999px;
 }
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
 
-/* App Shell */
+/* ============================================================================
+ * ADAPTIVE SHELL: iPhone (< 740px) | iPad (740px-1199px) | PC (>= 1200px)
+ * ========================================================================== */
 .app-shell {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   padding-top: calc(var(--nav-h) + var(--safe-top));
-  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 18px);
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px);
+  transition: padding-right 0.22s ease;
 }
 
-@media (min-width: 900px) {
+/* iPad & Desktop (>= 740px): Top Navigation instead of mobile bottom bar */
+@media (min-width: 740px) {
   .app-shell {
     padding-bottom: 42px;
+  }
+}
+
+/* PC Desktop (>= 1200px): Docked Friends & Watch Party Sidebar pushes main cleanly (like PC 0.2.34) */
+@media (min-width: 1200px) {
+  .app-shell.with-docked-panel {
+    padding-right: var(--dock-w);
   }
 }
 
@@ -111,71 +134,115 @@ img {
   z-index: 40;
   padding-top: var(--safe-top);
   height: calc(var(--nav-h) + var(--safe-top));
-  background: linear-gradient(180deg, rgba(9, 10, 15, 0.94) 0%, rgba(9, 10, 15, 0.72) 100%);
+  background: linear-gradient(180deg, rgba(9, 10, 15, 0.96) 0%, rgba(9, 10, 15, 0.78) 100%);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-left: max(16px, var(--safe-left));
-  padding-right: max(16px, var(--safe-right));
-  gap: 12px;
+  padding-left: max(14px, var(--safe-left));
+  padding-right: max(14px, var(--safe-right));
+  gap: 10px;
+}
+
+@media (min-width: 740px) {
+  .topbar {
+    padding-left: max(22px, var(--safe-left));
+    padding-right: max(22px, var(--safe-right));
+  }
 }
 
 .topbar-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   font-weight: 800;
-  font-size: 18px;
+  font-size: 17.5px;
   letter-spacing: -0.02em;
+  flex-shrink: 0;
 }
 
 .topbar-brand img {
   height: 26px;
-  width: auto;
-  border-radius: 6px;
+  width: 26px;
+  border-radius: 7px;
 }
 
 .topbar-nav {
   display: none;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.topbar-nav::-webkit-scrollbar {
+  display: none;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 740px) {
   .topbar-nav {
     display: flex;
   }
 }
 
 .nav-pill {
-  padding: 8px 14px;
+  padding: 7px 9px;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-muted);
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background 0.15s, color 0.15s;
+}
+
+@media (min-width: 980px) {
+  .nav-pill {
+    padding: 8px 14px;
+    font-size: 14px;
+    gap: 7px;
+  }
 }
 
 .nav-pill:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .nav-pill.active {
   color: #fff;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.13);
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+}
+
+.hide-xs {
+  display: none;
+}
+@media (min-width: 480px) {
+  .hide-xs {
+    display: inline;
+  }
+}
+
+/* On iPad Portrait (740px-940px) keep topbar right-side labels icon-only so Avatar + Nav always fit with plenty of room */
+.hide-tablet-compact {
+  display: inline;
+}
+@media (min-width: 740px) and (max-width: 960px) {
+  .hide-tablet-compact {
+    display: none;
+  }
 }
 
 .icon-btn {
@@ -197,7 +264,7 @@ img {
 }
 
 .icon-btn:hover {
-  background: rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.14);
   border-color: var(--border-strong);
 }
 
@@ -218,11 +285,7 @@ img {
   background: var(--ok);
   box-shadow: 0 0 8px var(--ok);
   display: inline-block;
-}
-
-.live-dot.red {
-  background: var(--accent);
-  box-shadow: 0 0 8px var(--accent);
+  flex-shrink: 0;
 }
 
 .badge-count {
@@ -264,7 +327,7 @@ img {
   object-fit: cover;
 }
 
-/* Mobile Bottom Tab Bar (Safari Home Screen native feel) */
+/* iPhone Bottom Tab Bar (< 740px only; hidden on iPad & PC) */
 .bottom-tabbar {
   position: fixed;
   bottom: 0;
@@ -273,7 +336,7 @@ img {
   z-index: 40;
   padding-bottom: var(--safe-bottom);
   height: calc(var(--tabbar-h) + var(--safe-bottom));
-  background: rgba(11, 13, 20, 0.92);
+  background: rgba(11, 13, 20, 0.94);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
   border-top: 1px solid var(--border);
@@ -282,7 +345,7 @@ img {
   align-items: center;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 740px) {
   .bottom-tabbar {
     display: none;
   }
@@ -319,6 +382,7 @@ img {
   border-radius: 12px;
   font-weight: 600;
   font-size: 14px;
+  white-space: nowrap;
   transition: background 0.15s, transform 0.1s, opacity 0.15s;
 }
 
@@ -385,7 +449,7 @@ img {
   color: #ff8e99;
 }
 
-/* Inputs & Cards */
+/* Inputs & Surfaces */
 .input {
   width: 100%;
   min-height: 44px;
@@ -394,9 +458,15 @@ img {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border);
   color: var(--text);
-  font-size: 15px;
+  font-size: 16px; /* >= 16px prevents iOS Safari auto-zoom on focus! */
   outline: none;
   transition: border-color 0.15s, background 0.15s;
+}
+
+@media (min-width: 740px) {
+  .input {
+    font-size: 14.5px;
+  }
 }
 
 .input:focus {
@@ -412,32 +482,43 @@ img {
 
 .page-wrap {
   width: 100%;
-  max-width: 1440px;
+  max-width: 1520px;
   margin: 0 auto;
-  padding: 18px 16px;
+  padding: 16px 14px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 740px) {
   .page-wrap {
-    padding: 22px 28px;
+    padding: 20px 24px;
   }
 }
 
-/* Hero Banner */
+@media (min-width: 1200px) {
+  .page-wrap {
+    padding: 24px 34px;
+  }
+}
+
+/* Hero Banner (adaptive iPhone / iPad / PC) */
 .hero {
   position: relative;
   width: 100%;
-  min-height: 380px;
-  max-height: 540px;
+  min-height: 360px;
   overflow: hidden;
   display: flex;
   align-items: flex-end;
   background: #0e1018;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 740px) {
   .hero {
-    min-height: 480px;
+    min-height: 440px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .hero {
+    min-height: 520px;
   }
 }
 
@@ -455,39 +536,82 @@ img {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgba(9, 10, 15, 0.94) 0%, rgba(9, 10, 15, 0.55) 52%, rgba(9, 10, 15, 0.18) 100%),
-    linear-gradient(180deg, rgba(9, 10, 15, 0.25) 0%, rgba(9, 10, 15, 0.1) 45%, var(--bg) 100%);
+    linear-gradient(90deg, rgba(9, 10, 15, 0.94) 0%, rgba(9, 10, 15, 0.58) 54%, rgba(9, 10, 15, 0.16) 100%),
+    linear-gradient(180deg, rgba(9, 10, 15, 0.22) 0%, rgba(9, 10, 15, 0.12) 45%, var(--bg) 100%);
 }
 
 .hero-content {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 1440px;
+  max-width: 1520px;
   margin: 0 auto;
-  padding: 28px 18px 26px;
+  padding: 22px 14px 22px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 740px) {
   .hero-content {
-    padding: 36px 32px 34px;
+    padding: 32px 26px 30px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .hero-content {
+    padding: 40px 36px 36px;
+  }
+}
+
+/* Detail Hero split layout on iPad Landscape & PC */
+.detail-hero-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+@media (min-width: 900px) {
+  .detail-hero-grid {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 28px;
+  }
+}
+
+.detail-poster-desktop {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .detail-poster-desktop {
+    display: block;
+    width: 196px;
+    aspect-ratio: 2 / 3;
+    border-radius: 16px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  }
+  .detail-poster-desktop img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 }
 
 .hero-title {
   margin: 0 0 10px;
-  font-size: clamp(26px, 4.4vw, 48px);
+  font-size: clamp(24px, 4.2vw, 48px);
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.08;
-  max-width: 680px;
+  max-width: 720px;
 }
 
 .hero-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
   font-size: 13px;
   color: var(--text-muted);
   margin-bottom: 12px;
@@ -495,7 +619,7 @@ img {
 
 .hero-overview {
   margin: 0 0 18px;
-  max-width: 580px;
+  max-width: 640px;
   font-size: 14.5px;
   line-height: 1.5;
   color: #cfd6e6;
@@ -508,12 +632,13 @@ img {
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 9px;
 }
 
-/* Media Rows & Cards */
+/* Media Rows & Cards + Desktop Hover Scroll Arrows */
 .media-row {
-  margin-bottom: 26px;
+  margin-bottom: 24px;
+  position: relative;
 }
 
 .row-header {
@@ -521,12 +646,12 @@ img {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 11px;
 }
 
 .row-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 17.5px;
   font-weight: 700;
   letter-spacing: -0.015em;
   display: flex;
@@ -534,42 +659,111 @@ img {
   gap: 8px;
 }
 
+@media (min-width: 740px) {
+  .row-title {
+    font-size: 19px;
+  }
+}
+
+.row-scroller {
+  position: relative;
+}
+
+.row-arrow {
+  display: none;
+}
+
+@media (hover: hover) and (min-width: 740px) {
+  .row-arrow {
+    position: absolute;
+    top: 0;
+    bottom: 34px;
+    width: 44px;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(90deg, rgba(9, 10, 15, 0.88), rgba(9, 10, 15, 0.25));
+    color: #fff;
+    opacity: 0;
+    transition: opacity 0.18s ease, background 0.15s;
+    border-radius: 10px;
+  }
+  .row-arrow.right {
+    right: 0;
+    background: linear-gradient(270deg, rgba(9, 10, 15, 0.88), rgba(9, 10, 15, 0.25));
+  }
+  .row-arrow.left {
+    left: 0;
+  }
+  .row-scroller:hover .row-arrow {
+    opacity: 1;
+  }
+  .row-arrow:hover {
+    background: rgba(9, 10, 15, 0.92);
+  }
+}
+
 .row-track {
   display: flex;
-  gap: 12px;
+  gap: 11px;
   overflow-x: auto;
   padding-bottom: 8px;
   scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.row-track::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 740px) {
+  .row-track {
+    gap: 14px;
+  }
 }
 
 .media-card {
   position: relative;
-  flex: 0 0 132px;
+  flex: 0 0 124px;
   scroll-snap-align: start;
   cursor: pointer;
   transition: transform 0.18s ease;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 740px) {
   .media-card {
-    flex: 0 0 156px;
+    flex: 0 0 152px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .media-card {
+    flex: 0 0 168px;
   }
 }
 
 .media-card.wide {
-  flex: 0 0 244px;
+  flex: 0 0 236px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 740px) {
   .media-card.wide {
-    flex: 0 0 284px;
+    flex: 0 0 272px;
   }
 }
 
-.media-card:hover {
-  transform: translateY(-4px);
+@media (min-width: 1200px) {
+  .media-card.wide {
+    flex: 0 0 304px;
+  }
+}
+
+@media (hover: hover) {
+  .media-card:hover {
+    transform: translateY(-4px);
+  }
 }
 
 .card-poster {
@@ -661,15 +855,23 @@ img {
   text-overflow: ellipsis;
 }
 
+/* Responsive Grids (iPhone 2-3 cols, iPad 4-5 cols, PC 6-8 cols) */
 .media-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 12px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 740px) {
   .media-grid {
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .media-grid {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
     gap: 18px;
   }
 }
@@ -740,7 +942,7 @@ img {
   color: #ff8e99;
 }
 
-/* Modals & Drawers */
+/* Modals & Drawers (iPhone full-width, iPad max 360px, PC dockable right sidebar!) */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -751,7 +953,7 @@ img {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 14px;
 }
 
 .modal-box {
@@ -762,7 +964,7 @@ img {
   background: #131622;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: 18px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
 }
 
@@ -775,8 +977,9 @@ img {
   justify-content: flex-end;
 }
 
+/* Narrow iPhone: full width; iPad & PC: strictly max 360px (matches iPad Build 25 fix!) */
 .drawer-panel {
-  width: min(100vw, 390px);
+  width: 100vw;
   height: 100dvh;
   background: #11131d;
   border-left: 1px solid var(--border-strong);
@@ -787,7 +990,30 @@ img {
   overflow: hidden;
 }
 
-/* Episodes */
+@media (min-width: 520px) {
+  .drawer-panel {
+    width: min(92vw, 360px);
+  }
+}
+
+/* PC Desktop (>= 1200px): Docked side panel next to main content when NOT inside player */
+.drawer-docked {
+  position: fixed;
+  top: calc(var(--nav-h) + var(--safe-top));
+  right: 0;
+  bottom: 0;
+  width: var(--dock-w);
+  z-index: 35;
+  background: #11131d;
+  border-left: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ============================================================================
+ * EPISODES (iPhone stacked 2-row card vs iPad/PC horizontal 3-col row!)
+ * ========================================================================== */
 .episode-list {
   display: flex;
   flex-direction: column;
@@ -796,8 +1022,11 @@ img {
 
 .episode-row {
   display: grid;
-  grid-template-columns: 128px 1fr auto;
-  gap: 12px;
+  grid-template-columns: 118px 1fr;
+  grid-template-areas:
+    'thumb info'
+    'actions actions';
+  gap: 10px 12px;
   align-items: center;
   padding: 10px;
   border-radius: 14px;
@@ -806,24 +1035,54 @@ img {
   transition: border-color 0.15s, background 0.15s;
 }
 
-@media (min-width: 768px) {
-  .episode-row {
-    grid-template-columns: 176px 1fr auto;
-  }
-}
-
-.episode-row:hover {
-  border-color: var(--border-strong);
-  background: #171a26;
-}
-
 .episode-thumb {
+  grid-area: thumb;
   position: relative;
   aspect-ratio: 16 / 9;
   border-radius: 9px;
   overflow: hidden;
   background: #1c2030;
   cursor: pointer;
+}
+
+.episode-info {
+  grid-area: info;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.episode-actions {
+  grid-area: actions;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+@media (min-width: 680px) {
+  .episode-row {
+    grid-template-columns: 168px 1fr auto;
+    grid-template-areas: 'thumb info actions';
+    padding: 11px 14px;
+  }
+  .episode-actions {
+    justify-content: flex-end;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+@media (min-width: 1100px) {
+  .episode-row {
+    grid-template-columns: 196px 1fr auto;
+  }
+}
+
+.episode-row:hover {
+  border-color: var(--border-strong);
+  background: #171a26;
 }
 
 .episode-thumb img {
@@ -833,7 +1092,7 @@ img {
 }
 
 /* ============================================================================
- * SAFARI-FIRST CINEMATIC VIDEO PLAYER (Immersive Home Screen PWA + Desktop)
+ * ADAPTIVE VIDEO PLAYER (Chrome Desktop + Safari iPhone/iPad + Home Screen PWA)
  * ========================================================================== */
 .player-root {
   position: fixed;
@@ -849,6 +1108,10 @@ img {
   touch-action: manipulation;
 }
 
+.player-root.hide-cursor {
+  cursor: none;
+}
+
 .player-video {
   width: 100%;
   height: 100%;
@@ -862,10 +1125,10 @@ img {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: max(14px, var(--safe-top)) max(16px, var(--safe-right)) max(14px, var(--safe-bottom)) max(16px, var(--safe-left));
+  padding: max(12px, var(--safe-top)) max(14px, var(--safe-right)) max(12px, var(--safe-bottom)) max(14px, var(--safe-left));
   background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0) 26%),
-    linear-gradient(0deg, rgba(0, 0, 0, 0.86) 0%, rgba(0, 0, 0, 0) 34%);
+    linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0) 26%),
+    linear-gradient(0deg, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0) 36%);
   transition: opacity 0.22s ease;
   pointer-events: none;
 }
@@ -886,19 +1149,19 @@ img {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .player-bottom {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .seek-wrap {
   position: relative;
   width: 100%;
-  height: 28px;
+  height: 36px; /* generous 36px touch area on iPhone/iPad */
   display: flex;
   align-items: center;
   cursor: pointer;
@@ -911,6 +1174,13 @@ img {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.25);
   overflow: hidden;
+  transition: height 0.12s;
+}
+
+@media (hover: hover) {
+  .seek-wrap:hover .seek-track {
+    height: 8px;
+  }
 }
 
 .seek-buffer {
@@ -949,30 +1219,43 @@ img {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .player-btn {
   min-width: 40px;
   min-height: 40px;
-  padding: 0 10px;
+  padding: 0 9px;
   border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   color: #fff;
-  background: rgba(28, 28, 32, 0.55);
+  background: rgba(28, 28, 32, 0.58);
   font-size: 13px;
   font-weight: 600;
 }
 
 .player-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.22);
 }
 
-/* Exact Android TV Build 23 / PC 0.2.34 Compact Skip Button (38px height, 10px radius, 2px countdown bar INSIDE bottom) */
+/* On touch phones (coarse pointer), hardware volume buttons handle volume -> cleaner player bar! */
+.desktop-volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (pointer: coarse) and (max-width: 739px) {
+  .desktop-volume {
+    display: none;
+  }
+}
+
+/* Compact 38px Skip Button (Android TV Build 23 / PC 0.2.34 exact spec) */
 .skip-btn {
   position: absolute;
   right: max(18px, var(--safe-right));
@@ -996,6 +1279,12 @@ img {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   pointer-events: auto;
   transition: background 0.15s, color 0.15s, transform 0.12s;
+}
+
+@media (max-height: 480px) {
+  .skip-btn {
+    bottom: calc(74px + var(--safe-bottom));
+  }
 }
 
 .skip-btn:hover,
@@ -1025,7 +1314,7 @@ img {
   position: absolute;
   left: 6%;
   right: 6%;
-  bottom: calc(74px + var(--safe-bottom));
+  bottom: calc(76px + var(--safe-bottom));
   z-index: 8;
   display: flex;
   flex-direction: column;
@@ -1112,13 +1401,13 @@ img {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 20px;
+  gap: 18px;
   max-width: 780px;
   margin: 24px 0;
 }
 
 .profile-tile {
-  width: 118px;
+  width: 108px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1127,23 +1416,36 @@ img {
   transition: transform 0.15s;
 }
 
+@media (min-width: 740px) {
+  .profile-tile {
+    width: 124px;
+  }
+}
+
 .profile-tile:hover {
   transform: translateY(-4px);
 }
 
 .profile-tile-avatar {
-  width: 104px;
-  height: 104px;
+  width: 96px;
+  height: 96px;
   border-radius: 22px;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 38px;
+  font-size: 36px;
   font-weight: 800;
   color: #fff;
   border: 2px solid rgba(255, 255, 255, 0.18);
   position: relative;
+}
+
+@media (min-width: 740px) {
+  .profile-tile-avatar {
+    width: 108px;
+    height: 108px;
+  }
 }
 
 .profile-tile-avatar img {
@@ -1176,6 +1478,21 @@ img {
 .friend-cinema-inner {
   position: relative;
   z-index: 1;
+}
+
+/* Settings responsive 2-col layout on iPad Landscape & PC */
+.settings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+@media (min-width: 980px) {
+  .settings-grid.two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
 }
 
 .spinner {

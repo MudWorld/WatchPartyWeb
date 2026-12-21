@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Bookmark,
   BarChart3,
+  Download,
   Home,
   Search,
   Settings,
@@ -19,8 +20,12 @@ export const Navbar: React.FC = () => {
     party,
     friendsState,
     remoteDevices,
+    friendsDrawerOpen,
     setFriendsDrawerOpen,
+    friendsDrawerTab,
     setFriendsDrawerTab,
+    canInstallPwa,
+    promptInstallPwa,
   } = useApp();
 
   const unreadFriends =
@@ -41,8 +46,13 @@ export const Navbar: React.FC = () => {
   const isActive = (to: string) => (to === '/' ? route === '/' : route.startsWith(to));
 
   const openSocial = () => {
-    setFriendsDrawerTab(party || !isMainProfile ? 'party' : 'friends');
-    setFriendsDrawerOpen(true);
+    const desired = party || !isMainProfile ? 'party' : 'friends';
+    if (friendsDrawerOpen && friendsDrawerTab === desired) {
+      setFriendsDrawerOpen(false);
+    } else {
+      setFriendsDrawerTab(desired);
+      setFriendsDrawerOpen(true);
+    }
   };
 
   return (
@@ -50,7 +60,7 @@ export const Navbar: React.FC = () => {
       <header className="topbar">
         <button className="topbar-brand" onClick={() => navigate('/')} aria-label="WatchParty Startseite">
           <img src="/web/icons/icon-192.png" alt="WatchParty" />
-          <span>WatchParty</span>
+          <span className="hide-tablet-compact">WatchParty</span>
         </button>
 
         <nav className="topbar-nav" aria-label="Hauptnavigation">
@@ -70,6 +80,18 @@ export const Navbar: React.FC = () => {
         </nav>
 
         <div className="topbar-right">
+          {canInstallPwa && (
+            <button
+              className="icon-btn"
+              title="WatchParty als App installieren (Chrome)"
+              onClick={() => void promptInstallPwa()}
+              style={{ borderColor: 'rgba(229,9,20,0.45)' }}
+            >
+              <Download size={15} color="var(--accent)" />
+              <span className="hide-xs">App</span>
+            </button>
+          )}
+
           {remoteDevices.length > 0 && (
             <button
               className="icon-btn"

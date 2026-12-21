@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppProvider, useApp } from './state/AppContext';
 import { Navbar } from './components/Navbar';
 import { LoginPage } from './pages/LoginPage';
@@ -28,6 +28,18 @@ const Shell: React.FC = () => {
     toasts,
     dismissToast,
   } = useApp();
+
+  const [isDesktopDock, setIsDesktopDock] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth >= 1200,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1200px)');
+    const onChange = () => setIsDesktopDock(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   if (booting) {
     return (
@@ -60,13 +72,16 @@ const Shell: React.FC = () => {
     return <HomePage />;
   };
 
+  const dockedOpen = friendsDrawerOpen && !playback && isDesktopDock;
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${dockedOpen ? 'with-docked-panel' : ''}`}>
       <Navbar />
       <main style={{ flex: 1 }}>{renderPage()}</main>
 
       {friendsDrawerOpen && !playback && (
         <FriendsPartyPanel
+          docked={isDesktopDock}
           initialTab={friendsDrawerTab}
           onClose={() => setFriendsDrawerOpen(false)}
         />

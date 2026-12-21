@@ -2,14 +2,16 @@
   "id": "/web/",
   "name": "WatchParty",
   "short_name": "WatchParty",
-  "description": "WatchParty – Gemeinsam Filme, Serien, Anime & Live-TV schauen",
+  "description": "WatchParty – Gemeinsam Filme, Serien & Anime schauen",
   "start_url": "/web/",
   "scope": "/web/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#090A0F",
   "theme_color": "#090A0F",
   "lang": "de",
+  "categories": ["entertainment", "video"],
   "icons": [
     {
       "src": "/web/icons/icon-192.png",
@@ -21,7 +23,27 @@
       "src": "/web/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/web/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Suche",
+      "short_name": "Suche",
+      "url": "/web/search",
+      "icons": [{ "src": "/web/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Merkliste",
+      "short_name": "Merkliste",
+      "url": "/web/library",
+      "icons": [{ "src": "/web/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

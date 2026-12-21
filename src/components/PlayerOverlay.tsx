@@ -115,6 +115,13 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
   const [airPlayAvailable, setAirPlayAvailable] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [doubleTapHint, setDoubleTapHint] = useState<string | null>(null);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+
+  // Chrome hls.js Quality & Audio Tracks
+  const [hlsLevels, setHlsLevels] = useState<Array<{ index: number; label: string }>>([]);
+  const [hlsLevelIdx, setHlsLevelIdx] = useState<number>(-1); // -1 = Auto
+  const [hlsAudioTracks, setHlsAudioTracks] = useState<Array<{ index: number; name: string }>>([]);
+  const [hlsAudioIdx, setHlsAudioIdx] = useState<number>(0);
 
   // Panels inside player
   const [sidePanel, setSidePanel] = useState<null | 'sources' | 'subtitles' | 'extras' | 'social'>(null);
@@ -468,6 +475,11 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
     let cancelled = false;
     setPlayError('');
     setBuffering(true);
+    setAutoplayBlocked(false);
+    setHlsLevels([]);
+    setHlsLevelIdx(-1);
+    setHlsAudioTracks([]);
+    setHlsAudioIdx(0);
     learnedRef.current = false;
 
     if (hlsRef.current) {
@@ -524,29 +536,61 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
         const isHls = activeStream.format === 'HLS' || /\.m3u8/i.test(activeStream.url);
         const safariNativeHls = video.canPlayType('application/vnd.apple.mpegurl') !== '';
 
+        const safePlay = () => {
+          void video.play().catch((err) => {
+            if (!cancelled && err && (err.name === 'NotAllowedError' || /user didn't interact/i.test(String(err.message || '')))) {
+              setAutoplayBlocked(true);
+              setBuffering(false);
+            }
+          });
+        };
+
         if (isHls && safariNativeHls) {
           // Safari iOS/iPadOS/macOS native HLS (supports VOE split audio, AirPlay & PiP!)
           video.src = ticket.hlsUrl;
           video.load();
-          void video.play().catch(() => {});
+          safePlay();
         } else if (isHls && Hls.isSupported()) {
+          let mediaRecoveries = 0;
           const hls = new Hls({
             enableWorker: true,
             lowLatencyMode: false,
-            maxBufferLength: 30,
-            backBufferLength: 20,
+            startFragPrefetch: true,
+            maxBufferLength: 35,
+            backBufferLength: 30,
+            maxBufferHole: 0.5,
+            fragLoadingMaxRetry: 4,
+            manifestLoadingMaxRetry: 3,
           });
           hlsRef.current = hls;
           hls.loadSource(ticket.hlsUrl);
           hls.attachMedia(video);
-          hls.on(Hls.Events.MANIFEST_PARSED, () => {
-            if (!cancelled) void video.play().catch(() => {});
+          hls.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
+            if (cancelled) return;
+            const lvls = (data.levels || []).map((l, idx) => ({
+              index: idx,
+              label: l.height ? `${l.height}p` : `${Math.round((l.bitrate || 0) / 1000)} kbps`,
+            }));
+            if (lvls.length > 1) setHlsLevels(lvls);
+            if (hls.audioTracks && hls.audioTracks.length > 1) {
+              setHlsAudioTracks(hls.audioTracks.map((t, idx) => ({ index: idx, name: t.name || t.lang || `Ton ${idx + 1}` })));
+              setHlsAudioIdx(hls.audioTrack);
+            }
+            safePlay();
+          });
+          hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+            if (cancelled || !hls.audioTracks || hls.audioTracks.length <= 1) return;
+            setHlsAudioTracks(hls.audioTracks.map((t, idx) => ({ index: idx, name: t.name || t.lang || `Ton ${idx + 1}` })));
+            setHlsAudioIdx(hls.audioTrack);
           });
           hls.on(Hls.Events.ERROR, (_ev, data) => {
             if (cancelled) return;
             if (data.fatal) {
               if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
                 hls.startLoad();
+              } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < 2) {
+                mediaRecoveries++;
+                hls.recoverMediaError();
               } else {
                 hls.destroy();
                 tryNextFallback('HLS-Fehler');
@@ -556,7 +600,7 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
         } else {
           video.src = ticket.directUrl;
           video.load();
-          void video.play().catch(() => {});
+          safePlay();
         }
       } catch (err) {
         if (!cancelled) tryNextFallback(err instanceof Error ? err.message : 'Stream-Fehler');
@@ -622,7 +666,14 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
     return () => video.removeEventListener('webkitplaybacktargetavailabilitychanged', handler);
   }, []);
 
-  // Media Session API (iOS Lock Screen / Mac / Windows media keys + thumbnail!)
+  // Sync Fullscreen state when user presses ESC in Chrome/Safari Desktop
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  // Media Session API (Chrome Windows Media Overlay, Android, iOS Lock Screen & Mac media keys!)
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
     const sub =
@@ -643,6 +694,13 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
     navigator.mediaSession.setActionHandler('seekforward', () => {
       if (videoRef.current) seekTo(Math.min(videoRef.current.duration || 0, videoRef.current.currentTime + 10));
     });
+    try {
+      navigator.mediaSession.setActionHandler('seekto', (details) => {
+        if (typeof details.seekTime === 'number') seekTo(details.seekTime);
+      });
+    } catch {
+      // older Safari versions
+    }
     return () => {
       navigator.mediaSession.metadata = null;
     };
@@ -929,6 +987,23 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         seekTo((videoRef.current?.currentTime || 0) + 10);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (videoRef.current) {
+          const nv = Math.min(1, +(videoRef.current.volume + 0.1).toFixed(2));
+          videoRef.current.volume = nv;
+          videoRef.current.muted = false;
+          setVolume(nv);
+          setMuted(false);
+        }
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (videoRef.current) {
+          const nv = Math.max(0, +(videoRef.current.volume - 0.1).toFixed(2));
+          videoRef.current.volume = nv;
+          setVolume(nv);
+          setMuted(nv === 0);
+        }
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         toggleFullscreen();
@@ -1006,7 +1081,7 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
   return (
     <div
       ref={rootRef}
-      className="player-root"
+      className={`player-root ${!controlsVisible && !paused && !sidePanel ? 'hide-cursor' : ''}`}
       onMouseMove={pokeControls}
       onClick={handleVideoTap}
     >
@@ -1061,6 +1136,31 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
         >
           {doubleTapHint}
         </div>
+      )}
+
+      {/* Chrome Autoplay Blocked Big Play Button */}
+      {autoplayBlocked && !playError && (
+        <button
+          className="btn btn-primary player-interactive"
+          onClick={(e) => {
+            e.stopPropagation();
+            setAutoplayBlocked(false);
+            void videoRef.current?.play().catch(() => {});
+          }}
+          style={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            zIndex: 14,
+            minHeight: 56,
+            padding: '0 26px',
+            borderRadius: 999,
+            fontSize: 16,
+          }}
+        >
+          <Play size={22} fill="#fff" /> Wiedergabe starten
+        </button>
       )}
 
       {/* Loading / Error center indicator */}
@@ -1256,33 +1356,35 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
                 <FastForward size={18} />
               </button>
 
-              <button
-                className="player-btn"
-                onClick={() => {
-                  if (!videoRef.current) return;
-                  videoRef.current.muted = !videoRef.current.muted;
-                  setMuted(videoRef.current.muted);
-                }}
-              >
-                {muted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={muted ? 0 : volume}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setVolume(v);
-                  if (videoRef.current) {
-                    videoRef.current.volume = v;
-                    videoRef.current.muted = v === 0;
-                    setMuted(v === 0);
-                  }
-                }}
-                style={{ width: 72 }}
-              />
+              <div className="desktop-volume">
+                <button
+                  className="player-btn"
+                  onClick={() => {
+                    if (!videoRef.current) return;
+                    videoRef.current.muted = !videoRef.current.muted;
+                    setMuted(videoRef.current.muted);
+                  }}
+                >
+                  {muted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={muted ? 0 : volume}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setVolume(v);
+                    if (videoRef.current) {
+                      videoRef.current.volume = v;
+                      videoRef.current.muted = v === 0;
+                      setMuted(v === 0);
+                    }
+                  }}
+                  style={{ width: 72 }}
+                />
+              </div>
 
               <span style={{ fontSize: 13, fontWeight: 600, marginLeft: 4 }}>
                 {fmtTime(currentTime)} / {fmtTime(duration)}
@@ -1481,6 +1583,55 @@ export const PlayerOverlay: React.FC<PlayerOverlayProps> = ({ request, onClose, 
               <button className="icon-btn" onClick={() => setSidePanel(null)}><X size={17} /></button>
             </div>
             <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {hlsLevels.length > 1 && (
+                <div>
+                  <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 8 }}>Auflösung (HLS)</div>
+                  <div className="chip-row">
+                    <button
+                      className={`chip ${hlsLevelIdx === -1 ? 'active' : ''}`}
+                      onClick={() => {
+                        setHlsLevelIdx(-1);
+                        if (hlsRef.current) hlsRef.current.currentLevel = -1;
+                      }}
+                    >
+                      Auto
+                    </button>
+                    {hlsLevels.map((lvl) => (
+                      <button
+                        key={lvl.index}
+                        className={`chip ${hlsLevelIdx === lvl.index ? 'active' : ''}`}
+                        onClick={() => {
+                          setHlsLevelIdx(lvl.index);
+                          if (hlsRef.current) hlsRef.current.currentLevel = lvl.index;
+                        }}
+                      >
+                        {lvl.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {hlsAudioTracks.length > 1 && (
+                <div>
+                  <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 8 }}>Tonspur</div>
+                  <div className="chip-row">
+                    {hlsAudioTracks.map((t) => (
+                      <button
+                        key={t.index}
+                        className={`chip ${hlsAudioIdx === t.index ? 'active' : ''}`}
+                        onClick={() => {
+                          setHlsAudioIdx(t.index);
+                          if (hlsRef.current) hlsRef.current.audioTrack = t.index;
+                        }}
+                      >
+                        {t.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 8 }}>Geschwindigkeit</div>
                 <div className="chip-row">
