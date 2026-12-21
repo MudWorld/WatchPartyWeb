@@ -300,15 +300,24 @@ export interface FriendActivity {
   position_ms: number;
   duration_ms: number;
   paused: boolean;
-  at_ms: number;
+  at?: number;
+  at_ms?: number;
+}
+
+export interface FriendLastWatched {
+  media: PartyMedia;
+  at: number;
 }
 
 export interface FriendEntry extends FriendPerson {
-  online: boolean;
-  last_seen_ms?: number;
+  status?: 'watching' | 'online' | 'offline';
+  online?: boolean;
+  last_seen_ms?: number | null;
   activity?: FriendActivity | null;
+  last_watched?: FriendLastWatched | null;
   last_media?: PartyMedia | null;
   last_media_ms?: number;
+  party?: string[] | null;
   can_ask?: boolean;
   unread: number;
 }

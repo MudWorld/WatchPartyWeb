@@ -34,16 +34,44 @@ interface FriendsPartyPanelProps {
   onNavigateTitle?: (type: 'movie' | 'series', id: string) => void;
 }
 
-function fmtRelative(ms?: number): string {
+function isFriendOnline(f: FriendEntry): boolean {
+  return f.status === 'watching' || f.status === 'online' || Boolean(f.online);
+}
+
+function friendLastMedia(f: FriendEntry): PartyMedia | null {
+  return f.last_watched?.media || f.last_media || null;
+}
+
+function fmtMediaShort(m: PartyMedia): string {
+  if (m.season != null && m.episode != null) {
+    return `${m.title} · S${m.season} E${m.episode}`;
+  }
+  return m.title;
+}
+
+function fmtRelative(ms?: number | null): string {
   if (!ms) return '';
+  const now = new Date();
+  const d = new Date(ms);
   const diffMin = Math.floor((Date.now() - ms) / 60_000);
   if (diffMin < 1) return 'gerade eben';
-  if (diffMin < 60) return `vor ${diffMin} Min.`;
-  const d = new Date(ms);
   const hh = String(d.getHours()).padStart(2, '0');
   const mm = String(d.getMinutes()).padStart(2, '0');
-  if (diffMin < 24 * 60) return `heute ${hh}:${mm}`;
-  return `${d.getDate()}.${d.getMonth() + 1}. ${hh}:${mm}`;
+  const sameDay =
+    now.getFullYear() === d.getFullYear() &&
+    now.getMonth() === d.getMonth() &&
+    now.getDate() === d.getDate();
+  if (sameDay) return `heute um ${hh}:${mm}`;
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  const isYesterday =
+    y.getFullYear() === d.getFullYear() &&
+    y.getMonth() === d.getMonth() &&
+    y.getDate() === d.getDate();
+  if (isYesterday) return `gestern um ${hh}:${mm}`;
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  return `am ${dd}.${mo}. um ${hh}:${mm}`;
 }
 
 export const FriendsPartyPanel: React.FC<FriendsPartyPanelProps> = ({
@@ -113,6 +141,12 @@ export const FriendsPartyPanel: React.FC<FriendsPartyPanelProps> = ({
     for_both_ready?: boolean;
     shared?: Array<{ media: PartyMedia; mine: boolean; added_at: number }>;
   } | null>(null);
+
+  useEffect(() => {
+    if (tab === 'friends' && isMainProfile) {
+      void refreshFriends();
+    }
+  }, [tab, isMainProfile, refreshFriends]);
 
   useEffect(() => {
     if (partyPoll && partySubTab === 'room') {
@@ -899,135 +933,190 @@ export const FriendsPartyPanel: React.FC<FriendsPartyPanelProps> = ({
                   </div>
                 ))}
 
-                {/* Friends List (Kinokarten or Minimalistisch) */}
-                {(friendsState?.friends || []).map((f) => {
-                  const act = f.activity;
-                  const pct = act && act.duration_ms > 0 ? Math.round((act.position_ms / act.duration_ms) * 100) : 0;
-                  const bg = act?.media.background || act?.media.poster || f.last_media?.background || f.last_media?.poster;
-                  const showMenu = menuFriendId === f.user_id;
+                {/* Friends List grouped into Online & Offline (Kinokarten or Minimalistisch) */}
+                {(() => {
+                  const allFriends = friendsState?.friends || [];
+                  const onlineList = allFriends
+                    .filter((f) => isFriendOnline(f))
+                    .sort((a, b) => {
+                      const wa = a.status === 'watching' || a.activity ? 0 : 1;
+                      const wb = b.status === 'watching' || b.activity ? 0 : 1;
+                      if (wa !== wb) return wa - wb;
+                      return a.name.localeCompare(b.name, 'de');
+                    });
+                  const offlineList = allFriends
+                    .filter((f) => !isFriendOnline(f))
+                    .sort((a, b) => (b.last_seen_ms || 0) - (a.last_seen_ms || 0));
 
-                  return (
-                    <div
-                      key={f.user_id}
-                      className={settings.friendsLook === 'cards' ? 'friend-cinema-card' : 'surface'}
-                      style={{ padding: 12, marginBottom: 0 }}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        setMenuFriendId(showMenu ? null : f.user_id);
-                      }}
-                    >
-                      {settings.friendsLook === 'cards' && bg && <img className="friend-cinema-bg" src={bg} alt="" />}
-                      <div className="friend-cinema-inner">
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                          <div
-                            style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1, cursor: 'pointer' }}
-                            onClick={() => {
-                              setSelectedFriend(f);
-                              setFriendSubTab('chat');
-                            }}
-                          >
+                  const renderFriendCard = (f: FriendEntry) => {
+                    const online = isFriendOnline(f);
+                    const act = f.activity;
+                    const lastMedia = friendLastMedia(f);
+                    const pct = act && act.duration_ms > 0 ? Math.round((act.position_ms / act.duration_ms) * 100) : 0;
+                    const bg = act?.media.background || act?.media.poster || lastMedia?.background || lastMedia?.poster;
+                    const showMenu = menuFriendId === f.user_id;
+
+                    return (
+                      <div
+                        key={f.user_id}
+                        className={settings.friendsLook === 'cards' ? 'friend-cinema-card' : 'surface'}
+                        style={{ padding: 12, marginBottom: 0 }}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          setMenuFriendId(showMenu ? null : f.user_id);
+                        }}
+                      >
+                        {settings.friendsLook === 'cards' && bg && <img className="friend-cinema-bg" src={bg} alt="" />}
+                        <div className="friend-cinema-inner">
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                             <div
-                              className="avatar-circle"
-                              style={{
-                                backgroundColor: f.avatar_color || '#1E88E5',
-                                color: contrastTextColor(f.avatar_color),
-                                position: 'relative',
-                              }}
-                            >
-                              {f.avatar_url ? <img src={f.avatar_url} alt="" /> : f.name.slice(0, 1).toUpperCase()}
-                            </div>
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontWeight: 700, fontSize: 14.5, display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <span>{f.name}</span>
-                                {f.online && <span className="live-dot" />}
-                                {f.unread > 0 && <span className="tag" style={{ background: 'var(--accent)', color: '#fff' }}>{f.unread}</span>}
-                              </div>
-                              <div style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {act
-                                  ? `Schaut: ${act.media.title}${act.media.season ? ` S${act.media.season}F${act.media.episode}` : ''}`
-                                  : f.online
-                                    ? 'Online'
-                                    : f.last_seen_ms
-                                      ? `Zuletzt gesehen ${fmtRelative(f.last_seen_ms)}`
-                                      : 'Offline'}
-                              </div>
-                              {!act && f.last_media?.title && (
-                                <div style={{ fontSize: 11.5, color: 'var(--text-dim)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  Zuletzt geguckt: {f.last_media.title}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          <button className="icon-btn" onClick={() => setMenuFriendId(showMenu ? null : f.user_id)}>
-                            <MoreVertical size={16} />
-                          </button>
-                        </div>
-
-                        {act && pct > 0 && (
-                          <div style={{ height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.18)', marginTop: 8, overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent)' }} />
-                          </div>
-                        )}
-
-                        {showMenu && (
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-                            <button className="btn btn-primary btn-sm" onClick={() => void inviteFriendToParty(f)}>
-                              <Users size={13} /> Einladen
-                            </button>
-                            {act && (
-                              <button className="btn btn-secondary btn-sm" onClick={() => void askFriendToJoin(f)}>
-                                <Play size={13} /> Mitgucken
-                              </button>
-                            )}
-                            <button
-                              className="btn btn-secondary btn-sm"
+                              style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1, cursor: 'pointer' }}
                               onClick={() => {
                                 setSelectedFriend(f);
                                 setFriendSubTab('chat');
-                                setMenuFriendId(null);
                               }}
                             >
-                              <MessageSquare size={13} /> Chat
+                              <div style={{ position: 'relative', flexShrink: 0 }}>
+                                <div
+                                  className="avatar-circle"
+                                  style={{
+                                    backgroundColor: f.avatar_color || '#1E88E5',
+                                    color: contrastTextColor(f.avatar_color),
+                                  }}
+                                >
+                                  {f.avatar_url ? <img src={f.avatar_url} alt="" /> : f.name.slice(0, 1).toUpperCase()}
+                                </div>
+                                <span
+                                  style={{
+                                    position: 'absolute',
+                                    right: -1,
+                                    bottom: -1,
+                                    width: 11,
+                                    height: 11,
+                                    borderRadius: '50%',
+                                    background: online ? 'var(--ok)' : '#1e2230',
+                                    border: `2px solid ${online ? '#11131d' : '#7b8499'}`,
+                                  }}
+                                />
+                              </div>
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontWeight: 700, fontSize: 14.5, display: 'flex', alignItems: 'center', gap: 6 }}>
+                                  <span>{f.name}</span>
+                                  {f.unread > 0 && <span className="tag" style={{ background: 'var(--accent)', color: '#fff' }}>{f.unread}</span>}
+                                </div>
+                                <div style={{ fontSize: 12, color: online ? '#c8f7dc' : 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {act
+                                    ? `${act.paused ? 'Pausiert' : 'Schaut'}: ${fmtMediaShort(act.media)}`
+                                    : online
+                                      ? 'Online'
+                                      : f.last_seen_ms
+                                        ? `Zuletzt ${fmtRelative(f.last_seen_ms)}`
+                                        : 'Offline'}
+                                </div>
+                                {act && f.party && f.party.length > 0 && (
+                                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                    Mit {f.party.join(', ')}
+                                  </div>
+                                )}
+                                {!act && lastMedia?.title && (
+                                  <div style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 1 }}>
+                                    Zuletzt geguckt: {fmtMediaShort(lastMedia)}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            <button className="icon-btn" onClick={() => setMenuFriendId(showMenu ? null : f.user_id)}>
+                              <MoreVertical size={16} />
                             </button>
-                            <button
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => {
-                                setSelectedFriend(f);
-                                setFriendSubTab('together');
-                                setMenuFriendId(null);
-                              }}
-                            >
-                              Gemeinsam
-                            </button>
-                            {(act?.media || f.last_media) && (
+                          </div>
+
+                          {act && pct > 0 && (
+                            <div style={{ height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.18)', marginTop: 8, overflow: 'hidden' }}>
+                              <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent)' }} />
+                            </div>
+                          )}
+
+                          {showMenu && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+                              <button className="btn btn-primary btn-sm" onClick={() => void inviteFriendToParty(f)}>
+                                <Users size={13} /> Einladen
+                              </button>
+                              {act && f.can_ask !== false && (
+                                <button className="btn btn-secondary btn-sm" onClick={() => void askFriendToJoin(f)}>
+                                  <Play size={13} /> Mitgucken
+                                </button>
+                              )}
                               <button
                                 className="btn btn-secondary btn-sm"
                                 onClick={() => {
-                                  const m = act?.media || f.last_media!;
-                                  openTitleFromPanel(m.meta_type, m.meta_id);
+                                  setSelectedFriend(f);
+                                  setFriendSubTab('chat');
+                                  setMenuFriendId(null);
                                 }}
                               >
-                                <Eye size={13} /> Titel öffnen
+                                <MessageSquare size={13} /> Chat
                               </button>
-                            )}
-                            <button
-                              className="btn btn-danger btn-sm"
-                              onClick={async () => {
-                                if (!window.confirm(`${f.name} aus der Freundesliste entfernen?`)) return;
-                                await api.friendsRemove(f.user_id);
-                                void refreshFriends();
-                                setMenuFriendId(null);
-                              }}
-                            >
-                              Entfernen
-                            </button>
-                          </div>
-                        )}
+                              <button
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => {
+                                  setSelectedFriend(f);
+                                  setFriendSubTab('together');
+                                  setMenuFriendId(null);
+                                }}
+                              >
+                                Gemeinsam
+                              </button>
+                              {(act?.media || lastMedia) && (
+                                <button
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() => {
+                                    const m = act?.media || lastMedia!;
+                                    openTitleFromPanel(m.meta_type, m.meta_id);
+                                  }}
+                                >
+                                  <Eye size={13} /> Titel öffnen
+                                </button>
+                              )}
+                              <button
+                                className="btn btn-danger btn-sm"
+                                onClick={async () => {
+                                  if (!window.confirm(`${f.name} aus der Freundesliste entfernen?`)) return;
+                                  await api.friendsRemove(f.user_id);
+                                  void refreshFriends();
+                                  setMenuFriendId(null);
+                                }}
+                              >
+                                Entfernen
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    );
+                  };
+
+                  return (
+                    <>
+                      {onlineList.length > 0 && (
+                        <>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginTop: 2 }}>
+                            Online · {onlineList.length}
+                          </div>
+                          {onlineList.map(renderFriendCard)}
+                        </>
+                      )}
+                      {offlineList.length > 0 && (
+                        <>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginTop: onlineList.length > 0 ? 6 : 2 }}>
+                            Offline · {offlineList.length}
+                          </div>
+                          {offlineList.map(renderFriendCard)}
+                        </>
+                      )}
+                    </>
                   );
-                })}
+                })()}
 
                 {/* Add friend form */}
                 <form
